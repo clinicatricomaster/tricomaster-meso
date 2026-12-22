@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#013425">
+    <title>TricoMaster - Gestão de Mesoterapia</title>
+
+    <<link rel="manifest" href="./manifest.json">
+     <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        trico: {
+                            dark: '#013425',
+                            darker: '#022c22',
+                            gold: '#c5a365',
+                            goldSoft: '#f5efe2',
+                            bg: '#F3F4F6'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Manrope', 'Inter', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        html, body {
+            background-color: #F3F4F6;
+            color: #111827;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Inter', sans-serif;
+        }
+        input, select, textarea { font-size: 16px !important; }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .pb-touch-app { padding-bottom: 168px; }
+        .pb-touch-normal { padding-bottom: 100px; }
+        .tab-view { animation: fadeSlide 0.18s ease-out; }
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-[#c5a365]/30">
+
+    <!-- =========================================================
+         TELA DE LOGIN (EQUIPE)
+    ========================================================== -->
+    <section id="view-login" class="min-h-screen flex items-center justify-center p-4 bg-[#013425]">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-5">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-[#013425] border border-[#c5a365] flex items-center justify-center">
+                    <i data-lucide="syringe" class="w-6 h-6 text-[#c5a365]"></i>
+                </div>
+                <div>
+                    <h1 class="font-display text-lg font-extrabold text-[#013425] leading-tight">TricoMaster</h1>
+                    <p class="text-xs font-semibold text-[#c5a365]">Mesoterapia · Login da Equipe</p>
+                </div>
+            </div>
+
+            <form id="login-form" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1">E-mail</label>
+                    <input type="email" id="login-email" required autocomplete="email" placeholder="equipe@tricomaster.com.br"
+                        class="w-full h-12 px-3.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#013425]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1">Senha</label>
+                    <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••"
+                        class="w-full h-12 px-3.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#013425]">
+                </div>
+                <p id="login-error" class="hidden text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl p-2.5"></p>
+                <button type="submit" id="login-submit-btn"
+                    class="w-full h-12 bg-[#013425] hover:bg-[#022c22] text-white font-extrabold text-sm rounded-xl flex items-center justify-center gap-2 active:scale-95 transition">
+                    Entrar no Sistema
+                </button>
+            </form>
+
+            <p class="text-[11px] text-gray-400 text-center">Acesso restrito a usuários cadastrados no Firebase Authentication.</p>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         APLICAÇÃO PRINCIPAL (VISÍVEL APÓS LOGIN)
+    ========================================================== -->
+    <div id="app-shell" class="hidden">
+        <!-- ABA 1: APLICAÇÃO -->
+        <section id="view-aplicacao" class="tab-view pb-touch-app">
+            <header class="bg-[#013425] text-white pt-4 pb-6 px-4 rounded-b-[28px] shadow-lg">
+                <div class="max-w-lg mx-auto space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-2xl bg-[#022c22] border border-[#c5a365]/60 flex items-center justify-center shadow-inner">
+                                <i data-lucide="syringe" class="w-5 h-5 text-[#c5a365]"></i>
+                            </div>
+                            <div>
+                                <h1 class="font-display text-lg font-extrabold tracking-tight leading-tight">
+                                    TricoMaster <span class="text-[#c5a365] font-semibold">· Mesoterapia</span>
+                                </h1>
+                                <p id="auth-user-label" class="text-[11px] text-emerald-200/80 font-medium">Conectado</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="clearSyringe(true)"
+                                class="px-3 py-2 rounded-xl bg-[#022c22] border border-white/15 text-xs font-semibold text-emerald-100 hover:bg-white/10 active:scale-95 transition">
+                                Limpar
+                            </button>
+                            <button type="button" onclick="logoutUser()" title="Sair"
+                                class="px-2.5 py-2 rounded-xl bg-[#022c22] border border-white/15 text-xs font-semibold text-amber-200 hover:bg-white/10 active:scale-95 transition">
+                                Sair
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="edit-mode-banner" class="hidden bg-amber-100 text-amber-950 rounded-2xl px-4 py-3 flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <i data-lucide="edit-3" class="w-5 h-5 text-amber-700 shrink-0"></i>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold uppercase tracking-wide">Editando Aplicação</p>
+                                <p id="edit-mode-subtitle" class="text-xs truncate">Paciente</p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="cancelEditApplication()"
+                            class="px-3 py-1.5 bg-white rounded-xl text-xs font-bold text-amber-900 border border-amber-300 shrink-0">
+                            Cancelar
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-xs font-semibold text-emerald-100 uppercase tracking-wider shrink-0">Unidade</span>
+                        <div class="flex-1 bg-[#022c22] p-1.5 rounded-2xl border border-[#c5a365]/40 grid grid-cols-2 gap-1.5">
+                            <button type="button" onclick="setGlobalUnit('Tatuapé')" id="toggle-unit-tatuape"
+                                class="h-11 rounded-xl text-sm font-extrabold transition-all active:scale-95">Tatuapé</button>
+                            <button type="button" onclick="setGlobalUnit('Santana')" id="toggle-unit-santana"
+                                class="h-11 rounded-xl text-sm font-extrabold transition-all active:scale-95">Santana</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-emerald-200 uppercase tracking-wide mb-1">Profissional</label>
+                            <select id="app-professional"
+                                class="w-full h-12 px-3 bg-[#022c22] border border-white/20 rounded-2xl text-white font-semibold outline-none focus:border-[#c5a365]"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-emerald-200 uppercase tracking-wide mb-1">Data</label>
+                            <input type="date" id="app-date"
+                                class="w-full h-12 px-3 bg-[#022c22] border border-white/20 rounded-2xl text-white font-semibold outline-none focus:border-[#c5a365]">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-emerald-200 uppercase tracking-wide mb-1">Paciente</label>
+                        <div class="relative">
+                            <i data-lucide="search" class="w-5 h-5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="app-patient" list="patients-datalist"
+                                placeholder="Buscar ou digitar nome do paciente..."
+                                oninput="applyTitleCaseLive(this)"
+                                onblur="this.value = toTitleCase(this.value)"
+                                class="w-full h-14 pl-11 pr-4 bg-white text-gray-900 placeholder:text-gray-400 rounded-2xl font-bold shadow-sm border-2 border-transparent focus:border-[#c5a365] outline-none">
+                            <datalist id="patients-datalist"></datalist>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="max-w-lg mx-auto px-4 pt-5 space-y-6">
+                <section class="space-y-3">
+                    <div class="flex items-center justify-between px-0.5">
+                        <div>
+                            <h2 class="font-display text-xs font-extrabold uppercase tracking-wider text-gray-500">Protocolos Rápidos</h2>
+                            <p id="selected-protocols-label" class="text-[11px] font-semibold text-[#013425] mt-0.5">Toque para combinar 1 ou mais</p>
+                        </div>
+                        <span class="text-[11px] font-semibold text-[#013425] flex items-center gap-1">
+                            Deslize <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </span>
+                    </div>
+                    <div id="protocol-carousel" class="flex gap-3 overflow-x-auto no-scrollbar pb-1 snap-x"></div>
+                </section>
+
+                <section class="space-y-3.5">
+                    <div class="flex items-center justify-between px-0.5">
+                        <h2 class="font-display text-xs font-extrabold uppercase tracking-wider text-gray-500">Ativos na Seringa</h2>
+                        <span id="syringe-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#013425]/10 text-[#013425]">0 itens</span>
+                    </div>
+                    <div id="syringe-cards-list" class="space-y-3.5"></div>
+                    <button type="button" onclick="openAddActiveModal()"
+                        class="w-full h-14 border-2 border-dashed border-[#013425]/40 bg-white hover:bg-[#013425]/5 text-[#013425] font-extrabold text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.99] transition shadow-xs">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-[#c5a365]"></i> ADICIONAR ATIVO
+                    </button>
+                </section>
+
+                <section class="space-y-3.5">
+                    <div class="flex items-center justify-between px-0.5">
+                        <h2 class="font-display text-xs font-extrabold uppercase tracking-wider text-gray-500">Medicações do Procedimento</h2>
+                        <span id="medications-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-[#013425]">0 itens</span>
+                    </div>
+                    <div id="medications-cards-list" class="space-y-3"></div>
+                    <button type="button" onclick="openAddMedicationModal()"
+                        class="w-full min-h-[52px] py-3 border-2 border-dashed border-[#013425]/50 bg-white hover:bg-emerald-50/50 text-[#013425] font-extrabold text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.99] transition shadow-xs">
+                        <i data-lucide="pill" class="w-5 h-5 text-[#c5a365]"></i> ADICIONAR MEDICAÇÃO
+                    </button>
+                </section>
+
+                <section class="space-y-3.5">
+                    <div class="flex items-center justify-between px-0.5">
+                        <h2 class="font-display text-xs font-extrabold uppercase tracking-wider text-gray-500">Materiais Utilizados</h2>
+                        <span id="materials-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#c5a365]/20 text-[#013425]">0 itens</span>
+                    </div>
+                    <div id="materials-cards-list" class="space-y-3"></div>
+                    <button type="button" onclick="openAddMaterialModal()"
+                        class="w-full min-h-[52px] py-3 border-2 border-dashed border-[#c5a365]/70 bg-white hover:bg-[#f5efe2]/50 text-[#013425] font-extrabold text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.99] transition shadow-xs">
+                        <i data-lucide="package-plus" class="w-5 h-5 text-[#c5a365]"></i> ADICIONAR MATERIAL
+                    </button>
+                </section>
+
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide">Observações da Sessão (opcional)</label>
+                    <textarea id="app-notes" rows="2" placeholder="Ex: Região frontal e vértex, boa tolerância..."
+                        class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-800 outline-none focus:bg-white focus:border-[#013425] resize-none"></textarea>
+                </div>
+
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div class="w-8 h-8 rounded-xl bg-[#f5efe2] text-[#013425] flex items-center justify-center shrink-0">
+                                <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-display text-sm font-extrabold text-[#013425] leading-tight">Assinatura do Paciente</h3>
+                                <span id="sig-status-badge" class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full mt-0.5">Pendente</span>
+                            </div>
+                        </div>
+                        <button type="button" onclick="clearSignaturePad()"
+                            class="h-10 px-3.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs rounded-xl flex items-center gap-1.5 active:scale-95 transition shrink-0">
+                            <i data-lucide="eraser" class="w-4 h-4"></i> Limpar
+                        </button>
+                    </div>
+                    <div id="sig-container" class="relative w-full h-44 bg-white border-2 border-dashed border-gray-300 rounded-2xl overflow-hidden select-none">
+                        <div id="sig-placeholder" class="absolute inset-0 flex flex-col items-center justify-end pb-7 px-6 pointer-events-none">
+                            <p class="text-xs font-semibold text-gray-400 mb-3">Assine aqui com o dedo</p>
+                            <div class="w-full border-b-2 border-dashed border-gray-200"></div>
+                        </div>
+                        <canvas id="signature-canvas" style="touch-action: none;" class="relative z-10 w-full h-full cursor-crosshair block"></canvas>
+                    </div>
+                </div>
+
+                <button type="button" onclick="saveApplication(false)"
+                    class="w-full min-h-[52px] py-3.5 bg-white border border-gray-300 text-gray-700 font-bold text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-[0.99] transition">
+                    <i data-lucide="save" class="w-4 h-4 text-[#013425]"></i>
+                    <span id="btn-save-only-text">Apenas Salvar Registro</span>
+                </button>
+            </main>
+
+            <div class="fixed bottom-16 inset-x-0 z-30 px-3 pb-2.5 pointer-events-none">
+                <div class="max-w-lg mx-auto bg-[#013425] text-white rounded-2xl p-2.5 pl-4 shadow-[0_8px_28px_rgba(1,52,37,0.38)] border-2 border-[#c5a365] flex items-center justify-between gap-3 pointer-events-auto">
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-[#c5a365]">Total Seringa</p>
+                        <p class="text-xl font-extrabold leading-tight truncate">
+                            <span id="floating-total-ml">0,0</span> <span class="text-xs font-bold text-emerald-200">ml</span>
+                        </p>
+                        <p id="floating-other-units" class="text-[10px] text-emerald-200/90 hidden truncate"></p>
+                    </div>
+                    <button type="button" onclick="saveApplication(true)"
+                        class="h-14 px-5 bg-[#16a34a] hover:bg-[#15803d] text-white rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-95 transition shrink-0 leading-tight text-left">
+                        <span>SALVAR E ENVIAR<br>WHATSAPP</span>
+                        <i data-lucide="message-circle" class="w-6 h-6 shrink-0"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 2: DASHBOARD -->
+        <section id="view-dashboard" class="tab-view hidden pb-touch-normal">
+            <header class="bg-[#013425] text-white pt-4 pb-5 px-4 rounded-b-[24px] shadow-md">
+                <div class="max-w-lg mx-auto flex items-center justify-between">
+                    <div>
+                        <h1 class="font-display text-xl font-extrabold tracking-tight">Dashboard Mensal</h1>
+                        <p class="text-xs text-[#c5a365] font-semibold">Consumo Consolidado & Auditoria</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-2xl bg-[#022c22] border border-[#c5a365]/50 flex items-center justify-center">
+                        <i data-lucide="bar-chart-3" class="w-5 h-5 text-[#c5a365]"></i>
+                    </div>
+                </div>
+            </header>
+            <main class="max-w-lg mx-auto px-4 pt-5 space-y-5">
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 grid grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5">Mês / Ano</label>
+                        <input type="month" id="dash-filter-month" onchange="renderDashboard()"
+                            class="w-full h-12 px-3 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-800 outline-none focus:border-[#013425]">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5">Unidade</label>
+                        <select id="dash-filter-unit" onchange="renderDashboard()"
+                            class="w-full h-12 px-3 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-800 outline-none focus:border-[#013425]">
+                            <option value="Todas">Todas</option>
+                            <option value="Tatuapé">Tatuapé</option>
+                            <option value="Santana">Santana</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3.5">
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80">
+                        <span class="text-[11px] font-bold uppercase text-gray-500">Sessões</span>
+                        <p id="kpi-sessions" class="font-display text-3xl font-extrabold text-[#013425] mt-2">0</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80">
+                        <span class="text-[11px] font-bold uppercase text-gray-500">Volume Total</span>
+                        <p class="font-display text-3xl font-extrabold text-[#013425] mt-2">
+                            <span id="kpi-volume">0,0</span><span class="text-sm font-bold text-[#c5a365] ml-1">ml</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-4">
+                    <p id="dash-period-subtitle" class="text-xs text-gray-500 font-medium border-b border-gray-100 pb-2">Totais por ativo no mês</p>
+                    <div id="dash-actives-summary" class="space-y-4"></div>
+                    <div class="space-y-2.5 pt-3 border-t border-gray-100">
+                        <button type="button" onclick="sendMonthlyWhatsapp()" class="w-full h-14 bg-[#16a34a] text-white font-extrabold text-sm rounded-2xl flex items-center justify-center gap-2.5">
+                            <i data-lucide="message-circle" class="w-5 h-5"></i> Enviar Consolidado (WhatsApp)
+                        </button>
+                        <button type="button" onclick="exportMonthlyExcel()" class="w-full h-14 bg-[#013425] text-white font-extrabold text-sm rounded-2xl flex items-center justify-center gap-2.5">
+                            <i data-lucide="file-spreadsheet" class="w-5 h-5 text-[#c5a365]"></i> Exportar Excel (.xlsx)
+                        </button>
+                    </div>
+                </div>
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-2 px-0.5">
+                        <h2 class="font-display text-xs font-extrabold uppercase tracking-wider text-gray-500">Histórico do Mês</h2>
+                        <input type="text" id="dash-search-patient" oninput="renderDashboard()" placeholder="Filtrar paciente..."
+                            class="w-44 h-10 px-3 bg-white border border-gray-200 rounded-xl text-xs font-medium outline-none focus:border-[#013425]">
+                    </div>
+                    <div id="dash-applications-list" class="space-y-3.5"></div>
+                </div>
+            </main>
+        </section>
+
+        <!-- ABA 3: CONFIGURAÇÕES -->
+        <section id="view-config" class="tab-view hidden pb-touch-normal">
+            <header class="bg-[#013425] text-white pt-4 pb-5 px-4 rounded-b-[24px] shadow-md">
+                <div class="max-w-lg mx-auto">
+                    <h1 class="font-display text-xl font-extrabold tracking-tight">Configurações</h1>
+                    <p class="text-xs text-[#c5a365] font-semibold">Sincronizado com Firestore</p>
+                </div>
+            </header>
+            <main class="max-w-lg mx-auto px-4 pt-5 space-y-5">
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+                    <h2 class="font-display text-base font-extrabold text-[#013425]">WhatsApp Padrão do Estoque</h2>
+                    <div class="flex gap-2.5">
+                        <input type="tel" id="config-whatsapp-phone" placeholder="5511999999999"
+                            class="flex-1 h-12 px-3.5 bg-gray-50 border border-gray-200 rounded-xl font-semibold outline-none focus:border-[#013425]">
+                        <button type="button" onclick="saveWhatsappPhone()" class="h-12 px-5 bg-[#013425] text-white font-bold text-sm rounded-xl">Salvar</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+                    <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                        <h2 class="font-display text-base font-extrabold text-[#013425]">Protocolos Prontos</h2>
+                        <button type="button" onclick="openProtocolFormModal()" class="h-11 px-4 bg-[#013425] text-white font-bold text-xs rounded-xl">+ Novo</button>
+                    </div>
+                    <div id="config-protocols-list" class="space-y-2.5"></div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+                    <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                        <h2 class="font-display text-base font-extrabold text-[#013425]">Catálogo de Ativos</h2>
+                        <button type="button" onclick="openActiveFormModal()" class="h-11 px-4 bg-[#013425] text-white font-bold text-xs rounded-xl">+ Novo Ativo</button>
+                    </div>
+                    <div id="config-actives-list" class="space-y-2.5"></div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+                    <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                        <h2 class="font-display text-base font-extrabold text-[#013425]">Catálogo de Medicações</h2>
+                        <button type="button" onclick="openMedicationFormModal()" class="h-11 px-4 bg-[#013425] text-white font-bold text-xs rounded-xl">+ Nova</button>
+                    </div>
+                    <div id="config-medications-list" class="space-y-2.5"></div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+                    <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                        <h2 class="font-display text-base font-extrabold text-[#013425]">Catálogo de Materiais</h2>
+                        <button type="button" onclick="openMaterialFormModal()" class="h-11 px-4 bg-[#013425] text-white font-bold text-xs rounded-xl">+ Novo</button>
+                    </div>
+                    <div id="config-materials-list" class="space-y-2.5"></div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+                    <h2 class="font-display text-base font-extrabold text-[#013425]">Profissionais</h2>
+                    <div class="flex gap-2.5">
+                        <input type="text" id="config-new-prof" placeholder="Nome do profissional..."
+                            class="flex-1 h-12 px-3.5 bg-gray-50 border border-gray-200 rounded-xl font-semibold outline-none">
+                        <button type="button" onclick="addProfessional()" class="h-12 px-4 bg-[#c5a365] text-[#013425] font-extrabold text-xs rounded-xl">Adicionar</button>
+                    </div>
+                    <div id="config-professionals-list" class="flex flex-wrap gap-2 pt-1"></div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+                    <h2 class="font-display text-base font-extrabold text-[#013425]">Backup (.json)</h2>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="exportBackupJSON()" class="h-12 bg-gray-100 text-gray-800 font-bold text-xs rounded-xl">Exportar Backup</button>
+                        <label class="h-12 bg-gray-100 text-gray-800 font-bold text-xs rounded-xl flex items-center justify-center cursor-pointer">
+                            Restaurar Backup <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </main>
+        </section>
+
+        <nav class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 h-16">
+            <div class="max-w-lg mx-auto grid grid-cols-3 h-full">
+                <button type="button" onclick="switchTab('aplicacao')" id="nav-aplicacao" class="flex flex-col items-center justify-center gap-1 text-[#013425] font-extrabold">
+                    <i data-lucide="syringe" class="w-6 h-6"></i><span class="text-[11px]">Aplicação</span>
+                </button>
+                <button type="button" onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center justify-center gap-1 text-gray-400 font-semibold">
+                    <i data-lucide="bar-chart-2" class="w-6 h-6"></i><span class="text-[11px]">Dashboard</span>
+                </button>
+                <button type="button" onclick="switchTab('config')" id="nav-config" class="flex flex-col items-center justify-center gap-1 text-gray-400 font-semibold">
+                    <i data-lucide="settings" class="w-6 h-6"></i><span class="text-[11px]">Configurações</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Modais essenciais -->
+    <div id="modal-add-active" class="fixed inset-0 z-50 bg-black/50 hidden items-end sm:items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-5 space-y-3 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between"><h3 class="font-extrabold text-[#013425]">Adicionar Ativo</h3><button type="button" onclick="closeModal('modal-add-active')">✕</button></div>
+            <input type="text" id="search-active-modal" oninput="renderAddActiveModalList()" placeholder="Buscar ativo..." class="w-full h-12 px-4 bg-gray-50 border rounded-xl">
+            <div id="modal-actives-list" class="overflow-y-auto space-y-2 flex-1"></div>
+        </div>
+    </div>
+    <div id="modal-add-medication" class="fixed inset-0 z-50 bg-black/50 hidden items-end sm:items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-5 space-y-3 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between"><h3 class="font-extrabold text-[#013425]">Adicionar Medicação</h3><button type="button" onclick="closeModal('modal-add-medication')">✕</button></div>
+            <input type="text" id="search-medication-modal" oninput="renderAddMedicationModalList()" placeholder="Buscar medicação..." class="w-full h-12 px-4 bg-gray-50 border rounded-xl">
+            <div id="modal-medications-list" class="overflow-y-auto space-y-2 flex-1"></div>
+        </div>
+    </div>
+    <div id="modal-add-material" class="fixed inset-0 z-50 bg-black/50 hidden items-end sm:items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-5 space-y-3 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between"><h3 class="font-extrabold text-[#013425]">Adicionar Material</h3><button type="button" onclick="closeModal('modal-add-material')">✕</button></div>
+            <input type="text" id="search-material-modal" oninput="renderAddMaterialModalList()" placeholder="Buscar material..." class="w-full h-12 px-4 bg-gray-50 border rounded-xl">
+            <div id="modal-materials-list" class="overflow-y-auto space-y-2 flex-1"></div>
+        </div>
+    </div>
+    <div id="modal-edit-qty" class="fixed inset-0 z-50 bg-black/50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-3xl p-5 space-y-4 text-center">
+            <h3 id="modal-qty-title" class="font-extrabold text-[#013425]">Ajustar</h3>
+            <div class="flex items-center justify-center gap-2">
+                <input type="number" step="0.1" id="modal-qty-input" class="w-24 h-12 text-center font-extrabold border-2 border-[#013425] rounded-xl">
+                <span id="modal-qty-unit" class="font-bold text-gray-500">ml</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeModal('modal-edit-qty')" class="h-11 bg-gray-100 rounded-xl font-bold">Cancelar</button>
+                <button type="button" onclick="confirmManualQty()" class="h-11 bg-[#013425] text-white rounded-xl font-bold">Confirmar</button>
+            </div>
+        </div>
+    </div>
+    <div id="modal-signature-receipt" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b pb-2"><h3 class="font-extrabold text-[#013425]">Comprovante</h3><button type="button" onclick="closeModal('modal-signature-receipt')">✕</button></div>
+            <div id="receipt-content" class="space-y-3 text-sm"></div>
+            <button type="button" onclick="closeModal('modal-signature-receipt')" class="w-full h-11 bg-gray-100 rounded-xl font-bold">Fechar</button>
+        </div>
+    </div>
+    <div id="modal-confirm" class="fixed inset-0 z-50 bg-black/50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4">
+            <h3 id="confirm-title" class="font-bold text-base">Confirmar</h3>
+            <p id="confirm-message" class="text-xs text-gray-600"></p>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeModal('modal-confirm')" class="h-11 bg-gray-100 rounded-xl font-bold">Cancelar</button>
+                <button type="button" id="confirm-yes-btn" class="h-11 bg-red-600 text-white rounded-xl font-bold">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] bg-[#013425] text-white px-5 py-3 rounded-2xl shadow-xl border border-[#c5a365] text-xs font-bold opacity-0 pointer-events-none transition-all">
+        <span id="toast-msg">Salvo!</span>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+
+</body>
+</html>
