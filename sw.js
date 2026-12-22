@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tricomaster-meso-v7';
+const CACHE_NAME = 'tricomaster-meso-v8';
 const ASSETS = [
   './',
   './index.html',

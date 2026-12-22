@@ -634,17 +634,115 @@ window.deleteApp = async (id) => {
 // =========================================================
 // ABA 3: CONFIGURAÇÕES & EXPORTAÇÕES
 // =========================================================
-function renderConfig() {
-    document.getElementById('config-whatsapp-phone').value = appState.whatsappPhone || '';
-    document.getElementById('config-protocols-list').innerHTML = appState.protocols.map(p => `<div class="p-3 bg-gray-50 rounded-xl text-xs font-bold">${escapeHtml(p.name)}</div>`).join('');
-    document.getElementById('config-actives-list').innerHTML = appState.actives.map(a => `<div class="p-3 bg-gray-50 rounded-xl text-xs font-bold">${escapeHtml(a.name)}</div>`).join('');
-    document.getElementById('config-medications-list').innerHTML = appState.medications.map(m => `<div class="p-3 bg-gray-50 rounded-xl text-xs font-bold">${escapeHtml(m.name)}</div>`).join('');
-    document.getElementById('config-materials-list').innerHTML = appState.materials.map(m => `<div class="p-3 bg-gray-50 rounded-xl text-xs font-bold">${escapeHtml(m.name)}</div>`).join('');
-    document.getElementById('config-professionals-list').innerHTML = appState.professionals.map(p => `<span class="px-3 py-1.5 bg-gray-100 rounded-xl text-xs font-bold">${escapeHtml(p)}</span>`).join('');
+let editingConfigState = { group: null, id: null };
+
+function renderConfigItemRow(group, item, subtitle) {
+    return `
+        <div class="flex items-center justify-between gap-2 p-3 bg-gray-50 rounded-xl border border-gray-100">
+            <div class="min-w-0 flex-1">
+                <p class="text-xs font-extrabold text-[#013425] truncate">${escapeHtml(item.name)}</p>
+                ${subtitle ? `<p class="text-[11px] text-gray-500 truncate">${escapeHtml(subtitle)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="editConfigItem('${group}', '${escapeHtml(item.id)}')"
+                    class="px-2.5 h-8 rounded-lg bg-[#f5efe2] text-[#013425] text-[11px] font-bold">
+                    Editar
+                </button>
+                <button type="button" onclick="deleteConfigItem('${group}', '${escapeHtml(item.id)}')"
+                    class="px-2.5 h-8 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold">
+                    Apagar
+                </button>
+            </div>
+        </div>
+    `;
 }
 
-// --- MODAIS DE CADASTRO EM CONFIGURAÇÕES ---
+function renderConfig() {
+    document.getElementById('config-whatsapp-phone').value = appState.whatsappPhone || '';
+
+    document.getElementById('config-protocols-list').innerHTML = appState.protocols.map(p => {
+        const resumo = (p.items || []).map(it => {
+            const act = appState.actives.find(a => a.id === it.activeId);
+            return act ? `${act.name}:${it.qty}` : '';
+        }).filter(Boolean).join(', ');
+        return renderConfigItemRow('protocols', p, resumo || 'Sem ativos vinculados');
+    }).join('');
+
+    document.getElementById('config-actives-list').innerHTML = appState.actives.map(a =>
+        renderConfigItemRow('actives', a, `Padrão: ${a.defaultQty ?? 1} ${a.unit || 'ml'} · Passo: ${a.step ?? 0.5}`)
+    ).join('');
+
+    document.getElementById('config-medications-list').innerHTML = appState.medications.map(m =>
+        renderConfigItemRow('medications', m, `Padrão: ${m.defaultQty ?? 1} ${m.unit || 'ampola'}`)
+    ).join('');
+
+    document.getElementById('config-materials-list').innerHTML = appState.materials.map(m =>
+        renderConfigItemRow('materials', m, `Padrão: ${m.defaultQty ?? 1} ${m.unit || 'un'}`)
+    ).join('');
+
+    document.getElementById('config-professionals-list').innerHTML = appState.professionals.map((p, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-xl text-xs font-bold">
+            ${escapeHtml(p)}
+            <button type="button" onclick="deleteProfessional(${idx})" class="text-red-600 font-extrabold" title="Apagar">✕</button>
+        </span>
+    `).join('');
+}
+
+window.editConfigItem = (group, id) => {
+    const item = (appState[group] || []).find(x => x.id === id);
+    if (!item) return;
+    editingConfigState = { group, id };
+
+    if (group === 'protocols') {
+        const textoAtivos = (item.items || []).map(it => {
+            const act = appState.actives.find(a => a.id === it.activeId);
+            return act ? `${act.name}:${it.qty}` : '';
+        }).filter(Boolean).join(', ');
+        document.getElementById('cfg-prot-name').value = item.name || '';
+        document.getElementById('cfg-prot-items').value = textoAtivos;
+        openModal('modal-cfg-protocol');
+    } else if (group === 'actives') {
+        document.getElementById('cfg-act-name').value = item.name || '';
+        document.getElementById('cfg-act-qty').value = item.defaultQty ?? 1.0;
+        document.getElementById('cfg-act-step').value = item.step ?? 0.5;
+        openModal('modal-cfg-active');
+    } else if (group === 'medications') {
+        document.getElementById('cfg-med-name').value = item.name || '';
+        document.getElementById('cfg-med-unit').value = item.unit || 'ampola';
+        document.getElementById('cfg-med-qty').value = item.defaultQty ?? 1;
+        openModal('modal-cfg-medication');
+    } else if (group === 'materials') {
+        document.getElementById('cfg-mat-name').value = item.name || '';
+        document.getElementById('cfg-mat-unit').value = item.unit || 'un';
+        document.getElementById('cfg-mat-qty').value = item.defaultQty ?? 1;
+        openModal('modal-cfg-material');
+    }
+};
+
+window.deleteConfigItem = async (group, id) => {
+    if (!confirm('Deseja realmente apagar este item?')) return;
+    appState[group] = (appState[group] || []).filter(item => item.id !== id);
+    if (group === 'protocols') {
+        selectedProtocolIds = selectedProtocolIds.filter(pid => pid !== id);
+    }
+    await saveConfigDoc();
+    renderConfig();
+    renderApplicationTab();
+    showToast('Item apagado!');
+};
+
+window.deleteProfessional = async (idx) => {
+    if (!confirm('Deseja realmente apagar este profissional?')) return;
+    appState.professionals.splice(idx, 1);
+    await saveConfigDoc();
+    renderConfig();
+    renderApplicationTab();
+    showToast('Profissional apagado!');
+};
+
+// --- MODAIS DE CADASTRO / EDIÇÃO EM CONFIGURAÇÕES ---
 window.openProtocolFormModal = () => {
+    editingConfigState = { group: null, id: null };
     document.getElementById('cfg-prot-name').value = '';
     document.getElementById('cfg-prot-items').value = '';
     openModal('modal-cfg-protocol');
@@ -661,14 +759,23 @@ window.saveNewProtocol = async () => {
         return found ? { activeId: found.id, qty } : null;
     }).filter(Boolean);
 
-    appState.protocols.push({
-        id: `prot-${Date.now()}`,
-        name,
-        icon: 'sparkles',
-        items,
-        medications: [],
-        materials: []
-    });
+    if (editingConfigState.group === 'protocols' && editingConfigState.id) {
+        const idx = appState.protocols.findIndex(p => p.id === editingConfigState.id);
+        if (idx >= 0) {
+            appState.protocols[idx] = { ...appState.protocols[idx], name, items };
+        }
+    } else {
+        appState.protocols.push({
+            id: `prot-${Date.now()}`,
+            name,
+            icon: 'sparkles',
+            items,
+            medications: [],
+            materials: []
+        });
+    }
+
+    editingConfigState = { group: null, id: null };
     await saveConfigDoc();
     closeModal('modal-cfg-protocol');
     renderConfig();
@@ -677,6 +784,7 @@ window.saveNewProtocol = async () => {
 };
 
 window.openActiveFormModal = () => {
+    editingConfigState = { group: null, id: null };
     document.getElementById('cfg-act-name').value = '';
     document.getElementById('cfg-act-qty').value = '1.0';
     document.getElementById('cfg-act-step').value = '0.5';
@@ -688,7 +796,17 @@ window.saveNewActive = async () => {
     if (!name) { showToast('Informe o nome do ativo.'); return; }
     const defaultQty = parseFloat(document.getElementById('cfg-act-qty').value) || 1;
     const step = parseFloat(document.getElementById('cfg-act-step').value) || 0.5;
-    appState.actives.push({ id: `act-${Date.now()}`, name, unit: 'ml', step, defaultQty });
+
+    if (editingConfigState.group === 'actives' && editingConfigState.id) {
+        const idx = appState.actives.findIndex(a => a.id === editingConfigState.id);
+        if (idx >= 0) {
+            appState.actives[idx] = { ...appState.actives[idx], name, defaultQty, step };
+        }
+    } else {
+        appState.actives.push({ id: `act-${Date.now()}`, name, unit: 'ml', step, defaultQty });
+    }
+
+    editingConfigState = { group: null, id: null };
     await saveConfigDoc();
     closeModal('modal-cfg-active');
     renderConfig();
@@ -696,6 +814,7 @@ window.saveNewActive = async () => {
 };
 
 window.openMedicationFormModal = () => {
+    editingConfigState = { group: null, id: null };
     document.getElementById('cfg-med-name').value = '';
     document.getElementById('cfg-med-unit').value = 'ampola';
     document.getElementById('cfg-med-qty').value = '1';
@@ -707,7 +826,17 @@ window.saveNewMedication = async () => {
     if (!name) { showToast('Informe o nome da medicação.'); return; }
     const unit = (document.getElementById('cfg-med-unit').value || 'ampola').trim();
     const defaultQty = parseFloat(document.getElementById('cfg-med-qty').value) || 1;
-    appState.medications.push({ id: `med-${Date.now()}`, name, unit, defaultQty });
+
+    if (editingConfigState.group === 'medications' && editingConfigState.id) {
+        const idx = appState.medications.findIndex(m => m.id === editingConfigState.id);
+        if (idx >= 0) {
+            appState.medications[idx] = { ...appState.medications[idx], name, unit, defaultQty };
+        }
+    } else {
+        appState.medications.push({ id: `med-${Date.now()}`, name, unit, defaultQty });
+    }
+
+    editingConfigState = { group: null, id: null };
     await saveConfigDoc();
     closeModal('modal-cfg-medication');
     renderConfig();
@@ -715,6 +844,7 @@ window.saveNewMedication = async () => {
 };
 
 window.openMaterialFormModal = () => {
+    editingConfigState = { group: null, id: null };
     document.getElementById('cfg-mat-name').value = '';
     document.getElementById('cfg-mat-unit').value = 'un';
     document.getElementById('cfg-mat-qty').value = '1';
@@ -726,12 +856,23 @@ window.saveNewMaterial = async () => {
     if (!name) { showToast('Informe o nome do material.'); return; }
     const unit = (document.getElementById('cfg-mat-unit').value || 'un').trim();
     const defaultQty = parseFloat(document.getElementById('cfg-mat-qty').value) || 1;
-    appState.materials.push({ id: `mat-${Date.now()}`, name, unit, defaultQty });
+
+    if (editingConfigState.group === 'materials' && editingConfigState.id) {
+        const idx = appState.materials.findIndex(m => m.id === editingConfigState.id);
+        if (idx >= 0) {
+            appState.materials[idx] = { ...appState.materials[idx], name, unit, defaultQty };
+        }
+    } else {
+        appState.materials.push({ id: `mat-${Date.now()}`, name, unit, defaultQty });
+    }
+
+    editingConfigState = { group: null, id: null };
     await saveConfigDoc();
     closeModal('modal-cfg-material');
     renderConfig();
     showToast('Material salvo no Firestore!');
 };
+
 
 window.saveWhatsappPhone = async () => {
     appState.whatsappPhone = document.getElementById('config-whatsapp-phone').value.replace(/\D/g, '');
