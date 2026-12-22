@@ -643,6 +643,96 @@ function renderConfig() {
     document.getElementById('config-professionals-list').innerHTML = appState.professionals.map(p => `<span class="px-3 py-1.5 bg-gray-100 rounded-xl text-xs font-bold">${escapeHtml(p)}</span>`).join('');
 }
 
+// --- MODAIS DE CADASTRO EM CONFIGURAÇÕES ---
+window.openProtocolFormModal = () => {
+    document.getElementById('cfg-prot-name').value = '';
+    document.getElementById('cfg-prot-items').value = '';
+    openModal('modal-cfg-protocol');
+};
+
+window.saveNewProtocol = async () => {
+    const name = toTitleCase(document.getElementById('cfg-prot-name').value);
+    if (!name) { showToast('Informe o nome do protocolo.'); return; }
+    const rawItems = (document.getElementById('cfg-prot-items').value || '').split(',').map(s => s.trim()).filter(Boolean);
+    const items = rawItems.map(part => {
+        const [label, qtyStr] = part.split(':').map(s => s.trim());
+        const qty = parseFloat((qtyStr || '1').replace(',', '.')) || 1;
+        const found = appState.actives.find(a => a.name.toLowerCase().includes((label || '').toLowerCase()));
+        return found ? { activeId: found.id, qty } : null;
+    }).filter(Boolean);
+
+    appState.protocols.push({
+        id: `prot-${Date.now()}`,
+        name,
+        icon: 'sparkles',
+        items,
+        medications: [],
+        materials: []
+    });
+    await saveConfigDoc();
+    closeModal('modal-cfg-protocol');
+    renderConfig();
+    renderApplicationTab();
+    showToast('Protocolo salvo no Firestore!');
+};
+
+window.openActiveFormModal = () => {
+    document.getElementById('cfg-act-name').value = '';
+    document.getElementById('cfg-act-qty').value = '1.0';
+    document.getElementById('cfg-act-step').value = '0.5';
+    openModal('modal-cfg-active');
+};
+
+window.saveNewActive = async () => {
+    const name = toTitleCase(document.getElementById('cfg-act-name').value);
+    if (!name) { showToast('Informe o nome do ativo.'); return; }
+    const defaultQty = parseFloat(document.getElementById('cfg-act-qty').value) || 1;
+    const step = parseFloat(document.getElementById('cfg-act-step').value) || 0.5;
+    appState.actives.push({ id: `act-${Date.now()}`, name, unit: 'ml', step, defaultQty });
+    await saveConfigDoc();
+    closeModal('modal-cfg-active');
+    renderConfig();
+    showToast('Ativo salvo no Firestore!');
+};
+
+window.openMedicationFormModal = () => {
+    document.getElementById('cfg-med-name').value = '';
+    document.getElementById('cfg-med-unit').value = 'ampola';
+    document.getElementById('cfg-med-qty').value = '1';
+    openModal('modal-cfg-medication');
+};
+
+window.saveNewMedication = async () => {
+    const name = toTitleCase(document.getElementById('cfg-med-name').value);
+    if (!name) { showToast('Informe o nome da medicação.'); return; }
+    const unit = (document.getElementById('cfg-med-unit').value || 'ampola').trim();
+    const defaultQty = parseFloat(document.getElementById('cfg-med-qty').value) || 1;
+    appState.medications.push({ id: `med-${Date.now()}`, name, unit, defaultQty });
+    await saveConfigDoc();
+    closeModal('modal-cfg-medication');
+    renderConfig();
+    showToast('Medicação salva no Firestore!');
+};
+
+window.openMaterialFormModal = () => {
+    document.getElementById('cfg-mat-name').value = '';
+    document.getElementById('cfg-mat-unit').value = 'un';
+    document.getElementById('cfg-mat-qty').value = '1';
+    openModal('modal-cfg-material');
+};
+
+window.saveNewMaterial = async () => {
+    const name = toTitleCase(document.getElementById('cfg-mat-name').value);
+    if (!name) { showToast('Informe o nome do material.'); return; }
+    const unit = (document.getElementById('cfg-mat-unit').value || 'un').trim();
+    const defaultQty = parseFloat(document.getElementById('cfg-mat-qty').value) || 1;
+    appState.materials.push({ id: `mat-${Date.now()}`, name, unit, defaultQty });
+    await saveConfigDoc();
+    closeModal('modal-cfg-material');
+    renderConfig();
+    showToast('Material salvo no Firestore!');
+};
+
 window.saveWhatsappPhone = async () => {
     appState.whatsappPhone = document.getElementById('config-whatsapp-phone').value.replace(/\D/g, '');
     await saveConfigDoc();
@@ -735,4 +825,3 @@ window.closeModal = (id) => {
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
-
